@@ -1,0 +1,73 @@
+name: Release and publish
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: banner-pages
+  cancel-in-progress: false
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Validate and package
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            v="$GITHUB_REF_NAME"
+          else
+            [[ "$GITHUB_REF_NAME" == main ]]
+            v=$(grep -oE 'v[0-9]+\.[0-9]+\.[0-9]+</title>' index.html | cut -d'<' -f1)
+          fi
+          echo "VERSION=$v" >> "$GITHUB_ENV"
+          [[ "$v" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          app=note_magazine_banner_composer
+          base="${app}_${v}"
+          grep -Fq "$v</title>" "$app.html"
+          grep -Fq "$base.html" README.md
+          grep -Fq "download=\"$base.html\"" index.html
+          grep -Fq "/releases/download/$v/$base.zip" index.html
+          mkdir site dist
+          cp index.html "$app.html" README.md LICENSE site/
+          cp "$app.html" "dist/$base.html"
+          cp README.md LICENSE dist/
+          (cd dist && zip -X "../$base.zip" "$base.html" README.md LICENSE)
+          unzip -t "$base.zip"
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - name: Publish release or verify previous upload
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          v="$VERSION"
+          file="note_magazine_banner_composer_${v}.zip"
+          if gh release view "$v" >/dev/null 2>&1; then
+            gh release download "$v" -p "$file" -D previous
+            mkdir check
+            unzip -q "previous/$file" -d check
+            diff -qr dist check
+          else
+            gh release create "$v" "$file" --target "$GITHUB_SHA" --title "$v" --notes "note Magazine Banner Composer $v"
+          fi
+  deploy:
+    needs: release
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - id: publish
+        uses: actions/deploy-pages@v4

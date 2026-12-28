@@ -1,0 +1,697 @@
+﻿<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-6gmaI4m3HV3uTd2u2ranTD+nulFqE0MEIubqTtvk5vE='; style-src 'unsafe-inline'; img-src blob:; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>noteマガジン画像 合成・表示プレビュー v1.0.0</title>
+<style>
+:root{font-family:system-ui,'Noto Sans JP',sans-serif;color:#17263a;background:#f1f5f9}*{box-sizing:border-box}body{margin:0}header{background:#16324e;color:white;padding:16px max(16px,calc((100vw - 1260px)/2))}h1{font-size:1.25rem;margin:0}header p{margin:6px 0 0;font-size:.85rem}main{max-width:1260px;margin:auto;padding:16px;display:grid;grid-template-columns:minmax(0,1.4fr) minmax(300px,1fr);gap:16px}section{background:white;border-radius:12px;padding:15px;box-shadow:0 2px 8px #20334a14;min-width:0}h2{font-size:1.06rem;margin:0 0 12px}.stack{display:grid;gap:12px}.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}button,.button{border:1px solid #8ca4bd;background:#eaf3ff;color:#173c60;border-radius:8px;padding:9px 12px;font:inherit;cursor:pointer}button:hover{background:#d6e9ff}button:disabled{opacity:.45;cursor:not-allowed}input[type=file]{width:100%;font-size:.82rem}input[type=number]{width:88px;padding:6px;border:1px solid #b9c6d4;border-radius:6px}input[type=range]{width:100%}select{padding:7px;border-radius:6px;border:1px solid #b9c6d4}label{font-size:.87rem}.small{font-size:.8rem;color:#526174}.hint{padding:9px;background:#eef6ff;border-radius:8px}.layer{border:1px solid #d4dfe8;padding:10px;border-radius:9px}.layer h3{margin:0 0 7px;font-size:.96rem}.layer .coords{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px}.layer .coords label{display:flex;gap:5px;align-items:center}.canvaswrap{width:100%;background:#d7e0e9;overflow:hidden;border-radius:8px}canvas{display:block;width:100%;height:auto;touch-action:none}#editor{cursor:grab}#editor:active{cursor:grabbing}.preview{width:100%;border:1px solid #ccd6df;border-radius:5px;background:repeating-conic-gradient(#eee 0 25%,#fff 0 50%) 0 0/16px 16px}.previewblock{margin-bottom:14px}.previewblock h3{font-size:.9rem;margin:0 0 6px}#status{font-size:.83rem;min-height:1.5em;color:#245f39}.error{color:#b42318!important}.rightcol{display:grid;gap:16px;align-content:start}.full{grid-column:1/-1}footer{max-width:1260px;margin:auto;padding:0 16px 24px;font-size:.8rem;color:#536174}.layoutbar{max-width:1260px;margin:14px auto 0;padding:10px 16px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:#fff;border-radius:10px}.layoutbar select{min-width:100px}main.mode-stack{grid-template-columns:minmax(0,1fr)}main.mode-side{grid-template-columns:minmax(460px,1.4fr) minmax(350px,1fr);min-width:850px}body:has(main.mode-side){overflow-x:auto}@media(max-width:1000px){main.mode-auto{grid-template-columns:minmax(0,1fr)}}@media(max-width:600px){main{padding:8px;gap:8px}section{padding:11px}.row button{min-height:42px}.layoutbar{margin:8px 8px 0}input[type=number]{width:76px}}
+#thumbPreview,#thumb169Preview{width:50%;max-width:240px;height:auto}#fullPreview{width:100%;height:auto}.previewblock .actual{display:inline-block;width:80px;height:auto;vertical-align:middle;border:1px solid #ccd6df} #thumbActual,#thumb169Actual{box-sizing:content-box}#legend{background:#f4f7fa;padding:10px 12px;margin-top:9px;border-radius:8px;font-size:.84rem;line-height:1.6}
+#legend ul{list-style:none;padding:0;margin:5px 0;display:grid;gap:3px}
+#legend li{display:flex;align-items:center;gap:10px}
+#legend li:before{content:"";flex:none;width:36px;height:3px;background:repeating-linear-gradient(to right,var(--ink) 0 var(--gap,36px),transparent var(--gap,36px) calc(var(--gap,36px) + 5px))}
+#tools input{max-width:100%}#topStatus{font-size:.84rem;color:#245f39}#topStatus.error{color:#ae2732}
+</style>
+</head>
+<body>
+<header>
+<h1>noteマガジンバナー 合成・プレビュー <small>v1.0.0</small>
+</h1>
+<p>背景＋素材A＋素材B（任意）を重ね、一覧・個別・小型サムネイルの5種類の表示を同時確認。画像はブラウザ内だけで処理します。</p>
+</header>
+<div class="layoutbar" id="tools">
+<strong>作業の保存・再開</strong>
+<button id="openJson">JSONを読み込む</button><input hidden id="restore" type="file" accept=".json,application/json">
+<button id="settings">設定を保存（JSON）</button><button id="project">画像込みで保存（JSON）</button>
+<span id="topStatus"></span>
+<span class="small">設定には画像名・寸法・照合用ハッシュを記録します。画像込みの場合は非表示の素材や撮影情報も含むため、共有にご注意ください。</span>
+</div>
+<div class="layoutbar">
+<label for="layoutMode">画面配置：</label>
+<select id="layoutMode">
+<option value="auto">自動</option>
+<option value="side">左右</option>
+<option value="stack">上下</option>
+</select>
+<span class="small">自動は幅1000pxを境に切り替えます。狭い画面で左右を選ぶと横スクロールします。</span>
+</div>
+<main id="layoutMain">
+<div class="stack">
+<section>
+<h2>1. 素材を読み込む</h2>
+<div class="stack" id="layers">
+</div>
+<p class="small">PNG・JPEG・WebP対応。素材A・素材Bは透明背景のPNGを推奨。各画像20MiB以下、長辺8192px以下、4000万画素以下。合計6000万画素まで。静止画のみ。</p>
+</section>
+<section>
+<h2>2. 合成キャンバス</h2>
+<div class="row">
+<label>操作対象 <select id="selected">
+<option value="0">背景</option>
+<option value="1" selected>素材A</option>
+<option value="2">素材B</option>
+</select>
+</label>
+<label>
+<input type="checkbox" id="guides" checked> 表示範囲ガイド</label>
+<button id="center">選択素材を中央へ</button>
+</div>
+<p class="small">ドラッグ／タッチで選択中の素材を移動。枠は保存画像に入りません。キャンバス基準 1536×1024。</p>
+<div class="canvaswrap">
+<canvas id="editor" aria-describedby="legend" width="768" height="512" aria-label="合成編集キャンバス">
+</canvas>
+</div>
+<aside id="legend" aria-label="ガイド枠の見方">
+<strong>ガイド枠の見方</strong>
+<ul>
+<li style="--ink:#2780d2">青　登録用PNGに保存される範囲</li>
+<li style="--ink:#e14b4b">赤　マガジン一覧の横長バナー</li>
+<li style="--ink:#159366">緑　マガジン個別ページの細いバナー</li>
+<li style="--ink:#aa48c5;--gap:7px">紫の破線　小型サムネイル（2：1）</li>
+<li style="--ink:#e09a22;--gap:3px">橙の短い破線　小型サムネイル（16：9・暫定）</li>
+</ul>
+題字や顔が緑枠の上下、紫・橙枠の左右で切れないか、各プレビューで確認してください。枠線は保存されません。
+</aside><div class="row" style="margin-top:10px">
+<button id="reset">配置を初期化</button>
+<button id="clear">全素材を解除</button>
+</div>
+</section>
+</div>
+<div class="rightcol">
+<section>
+<h2>3. 表示範囲プレビュー</h2>
+<div class="previewblock">
+<h3>登録画像全体（青枠内）</h3>
+<canvas class="preview" id="fullPreview" width="768" height="403">
+</canvas>
+</div>
+<div class="previewblock">
+<h3>マガジン一覧（約2.82：1）</h3>
+<canvas class="preview" id="listPreview" width="768" height="273">
+</canvas>
+</div>
+<div class="previewblock">
+<h3>マガジン個別（約5.93：1）</h3>
+<canvas class="preview" id="detailPreview" width="768" height="130">
+</canvas>
+</div>
+<div class="previewblock">
+<h3>プロフィールのマガジン小型サムネイル（2：1、実測80×40px）</h3>
+<canvas class="preview" id="thumbPreview" width="480" height="240">
+</canvas>
+<p class="small">一覧用の中央横帯から、さらに左右を中央で切り抜いた近似表示です。実寸確認：<canvas id="thumbActual" width="80" height="40" style="display:inline-block;width:80px;height:40px;vertical-align:middle;border:1px solid #ccd6df">
+</canvas>
+</p>
+</div>
+<div class="previewblock">
+<h3>小型サムネイル 16：9（80×45px・同じ配信画像と仮定）</h3>
+<canvas class="preview" id="thumb169Preview" width="480" height="270">
+</canvas>
+<p class="small">実寸確認：<canvas class="actual" id="thumb169Actual" width="80" height="45">
+</canvas>
+</p>
+</div>
+<p class="small">登録用画像の中央を基準とした近似プレビューです。小型サムネイルは、実測の800×284px配信画像を80×40pxの枠に中央cover表示するモデルです。端末やnoteの仕様により実際の表示が異なる場合があります。</p>
+</section>
+<section>
+<h2>4. PNG保存</h2>
+<div class="stack">
+<label>出力サイズ <select id="outsize">
+<option value="1920">1920×1006（高画質）</option>
+<option value="1280">1280×670（基本）</option>
+</select>
+</label>
+<button id="save">登録用PNGを保存</button>
+<div class="row">
+<button id="saveList">一覧プレビューPNG</button>
+<button id="saveDetail">個別プレビューPNG</button>
+<button id="saveThumb">小型サムネイルPNG（2：1）</button><button id="saveThumb169">小型サムネイルPNG（16：9）</button>
+</div>
+<div id="status" role="status" aria-live="polite">
+</div>
+</div>
+<p class="small">保存時は登録画像用の中央範囲を切り出して等比拡縮します。素材の原本は変更しません。</p>
+</section>
+</div>
+<section class="full">
+<h2>使い方と注意</h2>
+<p>①背景を選択 → ②素材Aを選択 → ③必要なら素材Bを選択 → ④位置・大きさを調整 → ⑤赤・緑・紫のプレビューを確認 → ⑥登録用PNGを保存。背景のみ、背景＋素材A、3枚のいずれでも使えます。</p>
+<p class="small">青：登録範囲、赤：一覧範囲、緑：個別範囲、紫の破線：小型2：1、橙の破線：小型16：9（暫定）。編集画像1536×1024の中央を基準に、青805px、赤546px、緑259px、紫は中央1092×546px、橙は約971×546px相当。外部通信・外部ライブラリ・画像アップロード機能はありません。保存後はnoteの実画面で最終確認してください。</p>
+</section>
+</main>
+<footer>制作：<a href="https://note.com/yodan_q" target="_blank" rel="noopener noreferrer">余談調査室Q</a>　｜　License: MIT　｜　ローカル単体HTML。画像やファイル名はサーバーへ送信しません。読み込み画像はこのページを閉じると保持されません。<details>
+<summary>MITライセンス全文</summary>
+<pre id="licenseText" style="white-space:pre-wrap;font-size:.75rem">
+</pre>
+</details>
+</footer>
+<dialog id="choice" aria-labelledby="question" style="max-width:min(90vw,520px);border:1px solid #9ab;border-radius:12px"><form method="dialog"><p id="question" style="white-space:pre-line;overflow-wrap:anywhere"></p><div class="row" id="actions"></div></form></dialog><template id="layerTemplate"><h3></h3>
+<input type="file" id="file" accept="image/png,image/jpeg,image/webp">
+<div class="coords">
+<label>X <input type="number" id="x" value="0" step="1">
+</label>
+<label>Y <input type="number" id="y" value="0" step="1">
+</label>
+<label>
+<input type="checkbox" id="vis" checked> 表示</label>
+</div>
+<label>倍率 <span id="sval">100%</span>
+<input type="range" id="s" min="0.1" max="400" step="0.1" value="100">
+</label></template>
+<script>
+'use strict';
+
+(()=>{
+const W=1536,H=1024, ranges={blue:805,red:546,green:259,thumbW:1092,thumb169W:970.6666666667};
+
+const names=['背景','素材A（人物など）','素材B（題字など・任意）'];
+const layers=names.map((name,i)=>({name,template:false,meta:null,expected:null,source:null,maxPercent:400,img:null,x:0,y:0,scale:1,visible:true,w:0,h:0}));
+
+const $=id=>document.getElementById(id), editor=$('editor'),ctx=editor.getContext('2d'), lp=$('listPreview'),dp=$('detailPreview'),tp=$('thumbPreview'),t169=$('thumb169Preview'),fp=$('fullPreview');
+
+let active=1,drag=null,scheduled=false;
+const status=(text,bad=false)=>{$('topStatus').textContent=text;$('topStatus').classList.toggle('error',bad);$('status').textContent=text;
+$('status').classList.toggle('error',bad)};
+
+const MAX_SIDE=32768;
+async function digest(data){
+  const bytes=await crypto.subtle.digest('SHA-256',data);
+  return Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('');
+}
+async function checksum(state){
+  return digest(new TextEncoder().encode(JSON.stringify(state)));
+}
+async function identify(blob,name,w,h){
+  return {name,w,h,hash:await digest(await blob.arrayBuffer())};
+}
+function placement(i,w,h){
+  const fit=i===0?Math.max(W/w,H/h):Math.min(W*(i===1?.45:.50)/w,H*(i===1?.75:.32)/h);
+  const scale=Math.min(fit,MAX_SIDE/Math.max(w,h));
+  return {scale,x:(W-w*scale)/2,y:(H-h*scale)/2};
+}
+function safe(p,w,h){
+  if(!Number.isFinite(p.scale)||p.scale<.001||p.scale>2304||
+    !(Math.abs(p.x)<100000&&Math.abs(p.y)<100000)||
+    p.scale*Math.max(w,h)>MAX_SIDE+.00001)
+    throw Error('配置が安全範囲を超えています。倍率・座標を確認してください');
+}
+function outside(p,w,h){
+  return p.x>=W||p.y>=H||p.x+w*p.scale<=0||p.y+h*p.scale<=0;
+}
+function ask(message,options){
+  const box=$('choice'),actions=$('actions');
+  $('question').textContent=message;
+  actions.replaceChildren();
+  box.returnValue='cancel';
+  for(const [value,label] of [['cancel','キャンセル'],...options]){
+    const b=document.createElement('button');
+    b.value=value;b.textContent=label;
+    actions.append(b);
+  }
+  return new Promise(resolve=>{
+    box.onclose=()=>resolve(box.returnValue);
+    box.showModal();
+    actions.firstChild.focus();
+  });
+}
+function describe(m){
+  return m?(m.name||'名前なし')+'（'+m.w+' × '+m.h+' px）':'照合情報なし';
+}
+async function match(i,p,ref,actual){
+  const {w,h}=actual;
+  const resized=ref&&(ref.w!==w||ref.h!==h);
+  const diff=[];
+  if(!ref)diff.push('元の画像を照合できません');
+  else{
+    if(ref.name!==actual.name)diff.push('ファイル名が異なります');
+    if(ref.hash!==actual.hash)diff.push('画像の内容が異なります');
+    if(resized)diff.push('寸法が異なります');
+  }
+  if(diff.length){
+    const actions=[['apply','そのまま適用']];
+    if(resized)actions.unshift(['fit','自動調整']);
+    if(resized||!ref)actions.push(['reset','初期配置']);
+    const answer=await ask([names[i],...diff,'保存時　'+describe(ref),'選択時　'+describe(actual),
+      resized?'自動調整では中心を維持し、保存時の表示枠に収めます。':'この画像に設定を適用しますか？'].join('\n'),actions);
+    if(answer==='cancel')return null;
+    if(answer==='reset')Object.assign(p,placement(i,w,h));
+    if(answer==='fit'){
+      const scale=p.scale*Math.min(ref.w/w,ref.h/h);
+      p.x+=(ref.w*p.scale-w*scale)/2;
+      p.y+=(ref.h*p.scale-h*scale)/2;
+      p.scale=scale;
+    }
+  }
+  safe(p,w,h);
+  if(outside(p,w,h)){
+    const choice=await ask(names[i]+'が編集範囲の完全な外側です。',[['apply','そのまま適用'],['reset','初期配置']]);
+    if(choice==='reset')Object.assign(p,placement(i,w,h));
+    if(choice==='cancel')return null;
+  }
+  return p;
+}
+function defaultPlacement(i){
+  const l=layers[i];
+  if(!l.img)return;
+  Object.assign(l,placement(i,l.w,l.h));
+  l.maxPercent=Math.ceil(l.scale*150);
+  sync(i);
+}
+function sync(i){const l=layers[i];
+$('x'+i).value=Math.round(l.x);
+$('y'+i).value=Math.round(l.y);
+const slider=$('s'+i), percent=Math.round(l.scale*1000)/10;
+slider.max=Math.min(Math.floor(MAX_SIDE*1000/Math.max(1,l.w,l.h))/10,Math.max(400,Math.ceil(percent),l.maxPercent||400));
+slider.value=percent;
+$('sval'+i).textContent=percent+'%';
+$('info'+i).textContent=l.img?'使用中　'+describe(l.meta):l.expected?'設定の参照元　'+describe(l.expected):'';$('vis'+i).checked=l.visible}
+function addControls(){const root=$('layers');
+names.forEach((name,i)=>{const d=document.createElement('div');
+d.className='layer';
+const controls=$('layerTemplate').content.cloneNode(true);
+controls.querySelector('h3').textContent=(i+1)+'. '+name;
+controls.querySelectorAll('[id]').forEach(el=>el.id+=i);
+d.appendChild(controls);const info=document.createElement("div");info.id="info"+i;info.className="small";info.style.overflowWrap="anywhere";d.append(info);root.appendChild(d);
+
+$('file'+i).addEventListener('change',e=>loadFile(i,e.target.files?.[0]));
+['x','y'].forEach(k=>$(k+i).addEventListener('change',()=>{const v=$(k+i).valueAsNumber;
+if(Number.isFinite(v)&&Math.abs(v)<100000){layers[i][k]=v;
+queue()}else sync(i)}));
+$('s'+i).addEventListener('input',()=>{layers[i].scale=Number($('s'+i).value)/100;
+$('sval'+i).textContent=$('s'+i).value+'%';
+queue()});
+$('vis'+i).addEventListener('change',()=>{layers[i].visible=$('vis'+i).checked;
+queue()});
+});
+}
+const revisions = [0,0,0];
+let pending = Promise.resolve();
+const limit = 60000000;
+function requireImage(ok){
+  if(!ok) throw Error('未対応の形式、または画像データが不正です');
+}
+function dimensions(buffer,type){
+  const v = new DataView(buffer), n = v.byteLength;
+  const byte = i=>v.getUint8(i);
+  const tag = i=>String.fromCharCode(...new Uint8Array(buffer,i,4));
+  const le24 = i=>v.getUint16(i,true)+65536*byte(i+2);
+  requireImage(n>=24);
+  if(type==='image/png'){
+    requireImage(v.getUint32(0)===0x89504e47 && v.getUint32(4)===0x0d0a1a0a &&
+      v.getUint32(8)===13 && tag(12)==='IHDR');
+    for(let i=8;i+12<=n;){
+      const size=v.getUint32(i), name=tag(i+4);
+      requireImage(i+12+size<=n && name!=='acTL');
+      if(name==='IEND'){
+        requireImage(size===0 && i+12===n);
+        return [v.getUint32(16),v.getUint32(20)];
+      }
+      i+=size+12;
+    }
+  } else if(type==='image/jpeg'){
+    requireImage(v.getUint16(0)===0xffd8 && v.getUint16(n-2)===0xffd9);
+    let frame;
+    for(let i=2;i+4<=n;){
+      requireImage(byte(i++)===255);
+      while(i<n && byte(i)===255) i++;
+      const marker=byte(i++), size=v.getUint16(i);
+      requireImage(size>=2 && i+size<=n);
+      if(marker===0xda){requireImage(frame);return frame}
+      if(marker>=0xc0 && marker<=0xcf && ![0xc4,0xc8,0xcc].includes(marker)){
+        requireImage(!frame && [0xc0,0xc1,0xc2].includes(marker) && size>=8);
+        frame=[v.getUint16(i+5),v.getUint16(i+3)];
+      }
+      i+=size;
+    }
+  } else if(type==='image/webp'){
+    requireImage(tag(0)==='RIFF' && tag(8)==='WEBP' && v.getUint32(4,true)+8===n);
+    let extended, frame;
+    for(let i=12;i<n;){
+      const name=tag(i), size=v.getUint32(i+4,true), p=i+8;
+      requireImage(p+size+(size%2)<=n && name!=='ANIM' && name!=='ANMF');
+      if(name==='VP8X'){
+        requireImage(i===12 && size===10 && !(byte(p)&2));
+        extended=[le24(p+4)+1,le24(p+7)+1];
+      } else if(name==='VP8 '){
+        requireImage(!frame && size>=10 && le24(p+3)===0x2a019d);
+        frame=[v.getUint16(p+6,true)&16383,v.getUint16(p+8,true)&16383];
+      } else if(name==='VP8L'){
+        requireImage(!frame && size>=5 && byte(p)===47);
+        const bits=v.getUint32(p+1,true);
+        frame=[(bits&16383)+1,((bits>>>14)&16383)+1];
+      }
+      i=p+size+(size%2);
+    }
+    requireImage(frame && (!extended || extended.every((x,i)=>frame[i]===x)));
+    return frame;
+  }
+  requireImage(false);
+}
+
+async function inspectImage(file,used){
+if(file.size>20*1024*1024)throw Error('20MiB以下の画像を選んでください');
+      const bytes=await file.arrayBuffer();const [w,h]=dimensions(bytes,file.type);
+      
+      if(!w || !h || Math.max(w,h)>8192 || w*h>40000000)
+        throw Error('長辺8192px、4000万画素までです');
+      
+      if(used+w*h>limit)throw Error('全素材の合計を6000万画素以下にしてください');
+      return [w,h,new Blob([bytes],{type:file.type})];}
+function loadFile(i,file){
+  if(!file)return;
+  const revision=++revisions[i];
+  const current=()=>revision===revisions[i];
+  pending=pending.then(async()=>{
+    if(!current())return;
+    let bitmap;
+    try{
+      const used=layers.reduce((sum,l,j)=>sum+(i===j?0:l.w*l.h),0);
+      const [w,h,source]=await inspectImage(file,used);
+      if(!current())return;
+      bitmap=await createImageBitmap(source);
+      if(!current())return;
+      const {width,height}=bitmap;
+      requireImage((width===w && height===h)||(width===h && height===w));
+      const l=layers[i];
+      const meta=await identify(source,file.name||'',width,height);
+      if(!current())return;
+      let p=placement(i,width,height);
+      if(l.template){
+        p=await match(i,{x:l.x,y:l.y,scale:l.scale},l.expected||l.meta,meta);
+        if(!current())return;
+        if(!p){$('file'+i).value='';status('読み込みを中止しました');return}
+      }
+      safe(p,width,height);
+      if(drag?.layer===i)drag=null;
+      l.img?.close();
+      Object.assign(l,p,{source,meta,expected:null,img:bitmap,w:width,h:height,
+        maxPercent:Math.ceil(placement(i,width,height).scale*150),visible:l.template?l.visible:true});
+      bitmap=null;
+      sync(i);
+      active=i;
+      $('selected').value=String(i);
+      status(names[i]+'を読み込みました');
+      queue();
+    }catch(e){
+      if(!current())return;
+      $('file'+i).value='';
+      const reason=e.constructor===Error?e.message:'画像を解析できません';
+      status(names[i]+'：'+reason+(layers[i].img?'（以前の画像を維持）':''),true);
+    }finally{bitmap?.close()}
+  });
+  return pending;
+}
+
+function drawScene(c,w,h){c.clearRect(0,0,w,h);
+c.save();
+c.scale(w/W,h/H);
+for(const l of layers)if(l.img&&l.visible){c.drawImage(l.img,l.x,l.y,l.w*l.scale,l.h*l.scale)}c.restore()}
+function drawCrop(canvas,height){const c=canvas.getContext('2d');
+const w=canvas.width,h=canvas.height;
+c.clearRect(0,0,w,h);
+c.save();
+c.scale(w/W,h/height);
+c.translate(0,-(H-height)/2);
+for(const l of layers)if(l.img&&l.visible)c.drawImage(l.img,l.x,l.y,l.w*l.scale,l.h*l.scale);
+c.restore()}
+
+function drawThumb(canvas,cropW=ranges.thumbW){const c=canvas.getContext('2d');
+const w=canvas.width,h=canvas.height;
+c.clearRect(0,0,w,h);
+c.save();
+c.scale(w/cropW,h/ranges.red);
+c.translate(-(W-cropW)/2,-(H-ranges.red)/2);
+for(const l of layers)if(l.img&&l.visible)c.drawImage(l.img,l.x,l.y,l.w*l.scale,l.h*l.scale);
+c.restore()}
+function draw(){scheduled=false;
+drawScene(ctx,editor.width,editor.height);
+if($('guides').checked){const k=editor.width/W;
+ctx.save();
+ctx.lineWidth=2;
+for(const [color,height] of [['#2780d2',ranges.blue],['#e14b4b',ranges.red],['#159366',ranges.green]]){ctx.strokeStyle=color;
+ctx.strokeRect(1,(H-height)/2*k,editor.width-2,height*k)}ctx.strokeStyle='#aa48c5';
+ctx.setLineDash([7,5]);
+ctx.strokeRect((W-ranges.thumbW)/2*k,(H-ranges.red)/2*k,ranges.thumbW*k,ranges.red*k);
+ctx.strokeStyle='#e09a22';
+ctx.setLineDash([3,5]);
+ctx.strokeRect((W-ranges.thumb169W)/2*k,(H-ranges.red)/2*k,ranges.thumb169W*k,ranges.red*k);
+ctx.setLineDash([]);
+ctx.restore()}drawCrop(lp,ranges.red);
+drawCrop(dp,ranges.green);
+drawThumb(tp);
+drawThumb($('thumbActual'));
+drawThumb(t169,ranges.thumb169W);
+drawThumb($('thumb169Actual'),ranges.thumb169W);
+drawCrop(fp,ranges.blue)}
+function queue(){if(!scheduled){scheduled=true;
+requestAnimationFrame(draw)}}
+function pos(e){const r=editor.getBoundingClientRect();
+return{x:(e.clientX-r.left)/r.width*W,y:(e.clientY-r.top)/r.height*H}}
+editor.addEventListener('pointerdown',e=>{if(drag||e.button!==0||!layers[active].img)return;
+const p=pos(e);
+drag={layer:active,id:e.pointerId,px:p.x,py:p.y,x:layers[active].x,y:layers[active].y};
+editor.setPointerCapture(e.pointerId)});
+
+editor.addEventListener('pointermove',e=>{if(!drag||drag.id!==e.pointerId)return;
+const p=pos(e);
+const l=layers[drag.layer];
+l.x=Math.max(-99999,Math.min(99999,drag.x+p.x-drag.px));
+l.y=Math.max(-99999,Math.min(99999,drag.y+p.y-drag.py));
+sync(drag.layer);
+queue()});
+function end(e){if(drag?.id===e.pointerId)drag=null}editor.addEventListener('pointerup',end);
+editor.addEventListener('pointercancel',end);
+editor.addEventListener('lostpointercapture',end);
+
+$('layoutMode').addEventListener('change',e=>{ $('layoutMain').className='mode-'+e.target.value;
+ });
+$('layoutMain').className='mode-auto';
+$('selected').addEventListener('change',e=>active=Number(e.target.value));
+$('guides').addEventListener('change',queue);
+
+$('center').addEventListener('click',()=>{const l=layers[active];
+if(!l.img)return;
+l.x=(W-l.w*l.scale)/2;
+l.y=(H-l.h*l.scale)/2;
+sync(active);
+queue()});
+
+$('reset').addEventListener('click',()=>{layers.forEach((l,i)=>{if(l.img)defaultPlacement(i);else{l.template=false;l.expected=null;Object.assign(l,{x:0,y:0,scale:1});sync(i)}});
+queue();
+status('配置を初期化しました')});
+
+$('clear').addEventListener('click',()=>{layers.forEach((l,i)=>{revisions[i]++;
+drag=null;
+l.img?.close();
+Object.assign(l,{template:false,meta:null,expected:null,source:null,maxPercent:400,img:null,x:0,y:0,scale:1,visible:true,w:0,h:0});
+$('file'+i).value='';
+sync(i)});
+queue();
+status('すべての素材を解除しました')});
+
+async function download(canvas,name){const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
+if(!blob)throw Error('PNGの生成に失敗しました');
+saveBlob(blob,name)}
+function saveBlob(blob,name){const url=URL.createObjectURL(blob);
+const a=document.createElement('a');
+a.href=url;
+a.download=name;
+document.body.appendChild(a);
+a.click();
+a.remove();
+setTimeout(()=>URL.revokeObjectURL(url),30000)}
+async function save(which){if(!layers.some(l=>l.img&&l.visible)){status('まず画像を読み込んでください。',true);
+return}const buttons=[$('save'),$('saveList'),$('saveDetail'),$('saveThumb'),$('saveThumb169')];
+buttons.forEach(b=>b.disabled=true);
+status('PNGを生成しています…');
+try{const width=Number($('outsize').value),height=width===1920?1006:670;
+let cw,ch,sourceH,name;
+if(which==='thumb'||which==='thumb169'){const wide=which==='thumb169';const canvas=document.createElement('canvas');
+canvas.width=800;
+canvas.height=wide?450:400;
+drawThumb(canvas,wide?ranges.thumb169W:ranges.thumbW);
+await download(canvas,wide?'note_magazine_thumbnail_preview_800x450.png':'note_magazine_thumbnail_preview_800x400.png');
+canvas.width=canvas.height=0;
+status((wide?'16：9':'2：1')+'の確認用PNGを保存しました');
+return}if(which==='full'){cw=width;
+ch=height;
+sourceH=ranges.blue;
+name=`note_magazine_${cw}x${ch}.png`}else{cw=width;
+sourceH=which==='list'?ranges.red:ranges.green;
+ch=Math.round(cw*sourceH/W);
+name=`note_magazine_${which}_${cw}x${ch}.png`}const canvas=document.createElement('canvas');
+canvas.width=cw;
+canvas.height=ch;
+drawCrop(canvas,sourceH);
+await download(canvas,name);
+canvas.width=canvas.height=0;
+status(name+' を保存しました')}catch(e){status('保存できませんでした: '+(e.message||e),true)}finally{buttons.forEach(b=>b.disabled=false)}}
+$('save').addEventListener('click',()=>save('full'));
+$('saveList').addEventListener('click',()=>save('list'));
+$('saveDetail').addEventListener('click',()=>save('detail'));
+$('saveThumb').addEventListener('click',()=>save('thumb'));
+
+$('licenseText').textContent="MIT License\n\nCopyright 2026 余談調査室Q\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.\n";
+// JSON v2. Keep original bytes for lossless project round trips.
+function validate(ok){
+  if(!ok) throw Error('JSONの形式、バージョンまたは設定値が不正です');
+}
+function fields(obj,keys){
+  validate(obj && typeof obj==='object' && !Array.isArray(obj) &&
+    Object.keys(obj).length===keys.length && keys.every(k=>Object.hasOwn(obj,k)));
+}
+function validateState(s){
+  fields(s,['format','version','kind','layout','active','guides','width','layers']);
+  validate(s.format==='note-banner' && s.version===2 && ['settings','project'].includes(s.kind)
+    && ['auto','side','stack'].includes(s.layout) && [0,1,2].includes(s.active)
+    && typeof s.guides==='boolean' && [1920,1280].includes(s.width)
+    && Array.isArray(s.layers) && s.layers.length===3);
+  for(const l of s.layers){
+    fields(l,['x','y','scale','visible','image','meta']);
+    {
+      const m=l.meta;
+      if(s.kind==='project')validate((m===null)===(l.image===null));
+      if(m!==null){
+        fields(m,['name','w','h','hash']);
+        validate(typeof m.name==='string' && m.name.length<=512 && !/[\\/\x00-\x1f]/.test(m.name)
+          && [m.w,m.h].every(v=>Number.isInteger(v)&&v>0&&v<=8192) && m.w*m.h<=40000000
+          && typeof m.hash==='string' && /^[a-f0-9]{64}$/.test(m.hash));
+        safe(l,m.w,m.h);
+      }
+    }
+    validate([l.x,l.y].every(v=>Number.isFinite(v)&&Math.abs(v)<100000)
+      && Number.isFinite(l.scale) && l.scale>=0.001 && l.scale<=2304
+      && typeof l.visible==='boolean');
+    if(l.image!==null){
+      validate(s.kind==='project' && typeof l.image==='string' && l.image.length<=27962100
+        && /^data:image\/(png|jpeg|webp);base64,/.test(l.image));
+    }
+  }
+}
+function encode(file){
+  return new Promise((resolve,reject)=>{
+    const reader=new FileReader();
+    reader.onload=()=>resolve(reader.result);
+    reader.onerror=()=>reject(Error('元画像を読み取れません'));
+    reader.readAsDataURL(file);
+  });
+}
+async function exportState(kind){
+  const s={format:'note-banner',version:2,kind,layout:$('layoutMode').value,active,
+    guides:$('guides').checked,width:Number($('outsize').value),layers:[]};
+  for(const {x,y,scale,visible,source,meta,expected} of layers){
+    s.layers.push({x,y,scale,visible,meta:meta||(kind==="settings"?expected:null),image:kind==='project' && source?await encode(source):null});
+  }
+  validateState(s);
+  s.checksum=await checksum(s);saveBlob(new Blob([JSON.stringify(s,null,2)],{type:'application/json'}),'note_banner_'+kind+'.json');
+}
+async function restore(file){
+  if(file.size>81*1024*1024)throw Error('JSONは81MiBまでです');
+  const s=JSON.parse(await file.text());
+  if(s?.version!==2)throw Error('この設定ファイルの形式には対応していません。');
+  {
+    const sum=s.checksum;
+    delete s.checksum;
+    if(typeof sum!=='string'||sum!==await checksum(s))throw Error('チェックサムが一致しません');
+  }
+  validateState(s);
+  const project=s.kind==='project';
+  if(!project && file.size>65536)throw Error('設定JSONは64KiBまでです');
+
+  if(project && layers.some(l=>l.img) && !confirm('現在の素材と設定をすべて置き換えますか？'))return false;
+  const staged=[];
+  let total=0,committed=false;
+  try{
+    for(const [i,item] of s.layers.entries()){
+      const {image,x,y,scale,visible,meta=null}=item;
+      const next={x,y,scale,visible,expected:null,template:!project};
+      staged.push(next);
+      if(project){
+        Object.assign(next,{img:null,source:null,w:0,h:0,meta:null,maxPercent:400});
+        if(!image)continue;
+        const comma=image.indexOf(',');
+        const bytes=Uint8Array.fromBase64?Uint8Array.fromBase64(image.slice(comma+1)):
+          Uint8Array.from(atob(image.slice(comma+1)),c=>c.charCodeAt(0));
+        const source=new Blob([bytes],{type:image.slice(5,comma-7)});
+        const [w,h]=await inspectImage(source,total);
+        total+=w*h;
+        safe(next,w,h);
+        const img=await createImageBitmap(source);
+        next.img=img;
+        requireImage((img.width===w&&img.height===h)||(img.width===h&&img.height===w));
+        const actual=await identify(source,meta?.name||'',img.width,img.height);
+        if((!meta||actual.hash!==meta.hash||actual.w!==meta.w||actual.h!==meta.h))
+          throw Error(names[i]+'の画像と保存情報が一致しません');
+        Object.assign(next,{source,w:img.width,h:img.height,meta:actual});
+        if(!await match(i,next,actual,actual))return false;
+      }else if(layers[i].img){
+        if(!await match(i,next,meta,layers[i].meta))return false;
+      }else{
+        
+        next.expected=meta;
+      }
+    }
+    layers.forEach((l,i)=>{
+      if(project){l.img?.close();$('file'+i).value=''}
+      Object.assign(l,staged[i]);
+      sync(i);
+    });
+    committed=true;
+  }finally{if(project&&!committed)staged.forEach(l=>l.img?.close())}
+  active=s.active;
+  $('selected').value=String(active);
+  $('layoutMode').value=s.layout;
+  $('layoutMain').className='mode-'+s.layout;
+  $('guides').checked=s.guides;
+  $('outsize').value=String(s.width);
+  queue();
+  return true;
+}
+async function jsonAction(file,kind){
+  if(document.querySelector('main').inert)return;
+  const main=document.querySelector('main');
+  drag=null;
+  main.inert=true;$('tools').inert=true;
+  $('layoutMode').disabled=true;
+  try{
+    await pending;
+    status('JSONを処理中…');
+    if(file){
+      const done=await restore(file);
+      status(done?'JSONを読み込みました':'読み込みを中止しました');
+    }else{
+      await exportState(kind);
+      status('JSONのダウンロードを開始しました');
+    }
+  }catch(e){
+    status('JSON処理失敗：'+(e.constructor===Error?e.message:'ファイルの内容または保存先を確認してください'),true);
+  }finally{
+    main.inert=false;$('tools').inert=false;
+    $('layoutMode').disabled=false;
+  }
+}
+$('settings').onclick=()=>jsonAction(null,'settings');
+$('project').onclick=()=>jsonAction(null,'project');
+$('restore').onchange=e=>{
+  const file=e.target.files[0];
+  e.target.value='';
+  if(file)jsonAction(file);
+};
+
+
+$('openJson').onclick=()=>$('restore').click();$('saveThumb169').addEventListener('click',()=>save('thumb169'));addControls();
+draw();
+status('素材を読み込んでください。');
+
+})();
+
+</script>
+</body>
+</html>
+
+
+
+
+
+
+
