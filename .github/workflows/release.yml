@@ -43,9 +43,6 @@ jobs:
           cp README.md LICENSE dist/
           (cd dist && zip -X "../$base.zip" "$base.html" README.md LICENSE)
           unzip -t "$base.zip"
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: site
       - name: Publish release or verify previous upload
         env:
           GH_TOKEN: ${{ github.token }}
@@ -58,9 +55,18 @@ jobs:
             mkdir check
             unzip -q "previous/$file" -d check
             diff -qr dist check
+            file="previous/$file"
           else
             gh release create "$v" "$file" --target "$GITHUB_SHA" --title "$v" --notes "note Magazine Banner Composer $v"
           fi
+          zip_sha=$(sha256sum "$file" | cut -d' ' -f1)
+          html_sha=$(sha256sum site/note_magazine_banner_composer.html | cut -d' ' -f1)
+          sed -i -E "/ZIPのSHA-256/s|<code>[a-f0-9]{64}</code>|<code>$zip_sha</code>|; /HTMLのSHA-256/s|<code>[a-f0-9]{64}</code>|<code>$html_sha</code>|" site/index.html
+          grep -Fq "<code>$zip_sha</code>" site/index.html
+          grep -Fq "<code>$html_sha</code>" site/index.html
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
   deploy:
     needs: release
     runs-on: ubuntu-latest
