@@ -1,9 +1,9 @@
 ﻿<!doctype html>
 <html lang="ja">
 <head>
-<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-6gmaI4m3HV3uTd2u2ranTD+nulFqE0MEIubqTtvk5vE='; style-src 'unsafe-inline'; img-src blob:; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Ae4W9seL5qWjjJkZviX06rpNK9EIfB1IAi2VR7BSHVU='; style-src 'unsafe-inline'; img-src blob:; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>noteマガジン画像 合成・表示プレビュー v1.0.0</title>
+<title>noteマガジン画像 合成・表示プレビュー v1.0.1</title>
 <style>
 :root{font-family:system-ui,'Noto Sans JP',sans-serif;color:#17263a;background:#f1f5f9}*{box-sizing:border-box}body{margin:0}header{background:#16324e;color:white;padding:16px max(16px,calc((100vw - 1260px)/2))}h1{font-size:1.25rem;margin:0}header p{margin:6px 0 0;font-size:.85rem}main{max-width:1260px;margin:auto;padding:16px;display:grid;grid-template-columns:minmax(0,1.4fr) minmax(300px,1fr);gap:16px}section{background:white;border-radius:12px;padding:15px;box-shadow:0 2px 8px #20334a14;min-width:0}h2{font-size:1.06rem;margin:0 0 12px}.stack{display:grid;gap:12px}.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}button,.button{border:1px solid #8ca4bd;background:#eaf3ff;color:#173c60;border-radius:8px;padding:9px 12px;font:inherit;cursor:pointer}button:hover{background:#d6e9ff}button:disabled{opacity:.45;cursor:not-allowed}input[type=file]{width:100%;font-size:.82rem}input[type=number]{width:88px;padding:6px;border:1px solid #b9c6d4;border-radius:6px}input[type=range]{width:100%}select{padding:7px;border-radius:6px;border:1px solid #b9c6d4}label{font-size:.87rem}.small{font-size:.8rem;color:#526174}.hint{padding:9px;background:#eef6ff;border-radius:8px}.layer{border:1px solid #d4dfe8;padding:10px;border-radius:9px}.layer h3{margin:0 0 7px;font-size:.96rem}.layer .coords{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px}.layer .coords label{display:flex;gap:5px;align-items:center}.canvaswrap{width:100%;background:#d7e0e9;overflow:hidden;border-radius:8px}canvas{display:block;width:100%;height:auto;touch-action:none}#editor{cursor:grab}#editor:active{cursor:grabbing}.preview{width:100%;border:1px solid #ccd6df;border-radius:5px;background:repeating-conic-gradient(#eee 0 25%,#fff 0 50%) 0 0/16px 16px}.previewblock{margin-bottom:14px}.previewblock h3{font-size:.9rem;margin:0 0 6px}#status{font-size:.83rem;min-height:1.5em;color:#245f39}.error{color:#b42318!important}.rightcol{display:grid;gap:16px;align-content:start}.full{grid-column:1/-1}footer{max-width:1260px;margin:auto;padding:0 16px 24px;font-size:.8rem;color:#536174}.layoutbar{max-width:1260px;margin:14px auto 0;padding:10px 16px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:#fff;border-radius:10px}.layoutbar select{min-width:100px}main.mode-stack{grid-template-columns:minmax(0,1fr)}main.mode-side{grid-template-columns:minmax(460px,1.4fr) minmax(350px,1fr);min-width:850px}body:has(main.mode-side){overflow-x:auto}@media(max-width:1000px){main.mode-auto{grid-template-columns:minmax(0,1fr)}}@media(max-width:600px){main{padding:8px;gap:8px}section{padding:11px}.row button{min-height:42px}.layoutbar{margin:8px 8px 0}input[type=number]{width:76px}}
 #thumbPreview,#thumb169Preview{width:50%;max-width:240px;height:auto}#fullPreview{width:100%;height:auto}.previewblock .actual{display:inline-block;width:80px;height:auto;vertical-align:middle;border:1px solid #ccd6df} #thumbActual,#thumb169Actual{box-sizing:content-box}#legend{background:#f4f7fa;padding:10px 12px;margin-top:9px;border-radius:8px;font-size:.84rem;line-height:1.6}
@@ -15,7 +15,7 @@
 </head>
 <body>
 <header>
-<h1>noteマガジンバナー 合成・プレビュー <small>v1.0.0</small>
+<h1>noteマガジンバナー 合成・プレビュー <small>v1.0.1</small>
 </h1>
 <p>背景＋素材A＋素材B（任意）を重ね、一覧・個別・小型サムネイルの5種類の表示を同時確認。画像はブラウザ内だけで処理します。</p>
 </header>
@@ -162,10 +162,67 @@
 'use strict';
 
 (()=>{
-const W=1536,H=1024, ranges={blue:805,red:546,green:259,thumbW:1092,thumb169W:970.6666666667};
+// 編集・登録サイズと表示モデル（旧版の実測値を維持）
+const W = 1536;
+const H = 1024;
+const ranges = {blue:805,red:546,green:259,thumbW:1092,thumb169W:970.6666666667};
+const OUTPUT_HIGH_WIDTH = 1920;
+const OUTPUT_HIGH_HEIGHT = 1006;
+const OUTPUT_BASIC_WIDTH = 1280;
+const OUTPUT_BASIC_HEIGHT = 670;
+const THUMB_EXPORT_WIDTH = 800;
+const THUMB_EXPORT_2_1_HEIGHT = 400;
+const THUMB_EXPORT_16_9_HEIGHT = 450;
+
+// 素材・配置の制限と初期配置
+const MIB = 1024 * 1024;
+const KIB = 1024;
+const MAX_IMAGE_BYTES = 20 * MIB;
+const MAX_INPUT_SIDE = 8192;
+const MAX_IMAGE_PIXELS = 40_000_000;
+const MAX_TOTAL_PIXELS = 60_000_000;
+const MAX_SIDE = 32768;
+const MIN_SCALE = 0.001;
+const MAX_SCALE = 2304;
+const COORD_LIMIT = 100_000; // 排他的上限
+const DRAG_COORD_MAX = COORD_LIMIT - 1;
+const SIDE_TOLERANCE = 0.00001;
+const DEFAULT_MAX_PERCENT = 400;
+const INITIAL_MAX_PERCENT_FACTOR = 150;
+const ASSET_A_WIDTH_RATIO = 0.45;
+const ASSET_A_HEIGHT_RATIO = 0.75;
+const ASSET_B_WIDTH_RATIO = 0.50;
+const ASSET_B_HEIGHT_RATIO = 0.32;
+
+// 保存形式。アプリ版とは独立し、JSON形式2を維持する
+const STATE_FORMAT = 'note-banner';
+const STATE_VERSION = 2;
+const MAX_PROJECT_BYTES = 81 * MIB;
+const MAX_SETTINGS_BYTES = 64 * KIB;
+const MAX_METADATA_NAME_LENGTH = 512;
+const MAX_IMAGE_DATA_URL_LENGTH = 27_962_100;
+const DOWNLOAD_URL_LIFETIME_MS = 30_000;
+
+// 画像形式の署名・マーカー。バイト位置などは各形式の固定仕様
+const PNG_SIGNATURE_FIRST = 0x89504e47;
+const PNG_SIGNATURE_SECOND = 0x0d0a1a0a;
+const PNG_IHDR_LENGTH = 13;
+const JPEG_SOI = 0xffd8;
+const JPEG_EOI = 0xffd9;
+const JPEG_MARKER_PREFIX = 0xff;
+const JPEG_SOS = 0xda;
+const JPEG_FRAME_MARKER_MIN = 0xc0;
+const JPEG_FRAME_MARKER_MAX = 0xcf;
+const JPEG_NON_FRAME_MARKERS = [0xc4,0xc8,0xcc];
+const JPEG_ACCEPTED_FRAME_MARKERS = [0xc0,0xc1,0xc2];
+const WEBP_ANIMATION_FLAG = 2;
+const WEBP_VP8_START_CODE = 0x2a019d;
+const WEBP_VP8L_SIGNATURE = 47;
+const WEBP_DIMENSION_MASK = 16383;
+const WEBP_LOSSLESS_HEIGHT_SHIFT = 14;
 
 const names=['背景','素材A（人物など）','素材B（題字など・任意）'];
-const layers=names.map((name,i)=>({name,template:false,meta:null,expected:null,source:null,maxPercent:400,img:null,x:0,y:0,scale:1,visible:true,w:0,h:0}));
+const layers=names.map((name,i)=>({name,template:false,meta:null,expected:null,source:null,maxPercent:DEFAULT_MAX_PERCENT,img:null,x:0,y:0,scale:1,visible:true,w:0,h:0}));
 
 const $=id=>document.getElementById(id), editor=$('editor'),ctx=editor.getContext('2d'), lp=$('listPreview'),dp=$('detailPreview'),tp=$('thumbPreview'),t169=$('thumb169Preview'),fp=$('fullPreview');
 
@@ -173,7 +230,6 @@ let active=1,drag=null,scheduled=false;
 const status=(text,bad=false)=>{$('topStatus').textContent=text;$('topStatus').classList.toggle('error',bad);$('status').textContent=text;
 $('status').classList.toggle('error',bad)};
 
-const MAX_SIDE=32768;
 async function digest(data){
   const bytes=await crypto.subtle.digest('SHA-256',data);
   return Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('');
@@ -185,14 +241,14 @@ async function identify(blob,name,w,h){
   return {name,w,h,hash:await digest(await blob.arrayBuffer())};
 }
 function placement(i,w,h){
-  const fit=i===0?Math.max(W/w,H/h):Math.min(W*(i===1?.45:.50)/w,H*(i===1?.75:.32)/h);
+  const fit=i===0?Math.max(W/w,H/h):Math.min(W*(i===1?ASSET_A_WIDTH_RATIO:ASSET_B_WIDTH_RATIO)/w,H*(i===1?ASSET_A_HEIGHT_RATIO:ASSET_B_HEIGHT_RATIO)/h);
   const scale=Math.min(fit,MAX_SIDE/Math.max(w,h));
   return {scale,x:(W-w*scale)/2,y:(H-h*scale)/2};
 }
 function safe(p,w,h){
-  if(!Number.isFinite(p.scale)||p.scale<.001||p.scale>2304||
-    !(Math.abs(p.x)<100000&&Math.abs(p.y)<100000)||
-    p.scale*Math.max(w,h)>MAX_SIDE+.00001)
+  if(!Number.isFinite(p.scale)||p.scale<MIN_SCALE||p.scale>MAX_SCALE||
+    !(Math.abs(p.x)<COORD_LIMIT&&Math.abs(p.y)<COORD_LIMIT)||
+    p.scale*Math.max(w,h)>MAX_SIDE+SIDE_TOLERANCE)
     throw Error('配置が安全範囲を超えています。倍率・座標を確認してください');
 }
 function outside(p,w,h){
@@ -254,14 +310,14 @@ function defaultPlacement(i){
   const l=layers[i];
   if(!l.img)return;
   Object.assign(l,placement(i,l.w,l.h));
-  l.maxPercent=Math.ceil(l.scale*150);
+  l.maxPercent=Math.ceil(l.scale*INITIAL_MAX_PERCENT_FACTOR);
   sync(i);
 }
 function sync(i){const l=layers[i];
 $('x'+i).value=Math.round(l.x);
 $('y'+i).value=Math.round(l.y);
 const slider=$('s'+i), percent=Math.round(l.scale*1000)/10;
-slider.max=Math.min(Math.floor(MAX_SIDE*1000/Math.max(1,l.w,l.h))/10,Math.max(400,Math.ceil(percent),l.maxPercent||400));
+slider.max=Math.min(Math.floor(MAX_SIDE*1000/Math.max(1,l.w,l.h))/10,Math.max(DEFAULT_MAX_PERCENT,Math.ceil(percent),l.maxPercent||DEFAULT_MAX_PERCENT));
 slider.value=percent;
 $('sval'+i).textContent=percent+'%';
 $('info'+i).textContent=l.img?'使用中　'+describe(l.meta):l.expected?'設定の参照元　'+describe(l.expected):'';$('vis'+i).checked=l.visible}
@@ -275,7 +331,7 @@ d.appendChild(controls);const info=document.createElement("div");info.id="info"+
 
 $('file'+i).addEventListener('change',e=>loadFile(i,e.target.files?.[0]));
 ['x','y'].forEach(k=>$(k+i).addEventListener('change',()=>{const v=$(k+i).valueAsNumber;
-if(Number.isFinite(v)&&Math.abs(v)<100000){layers[i][k]=v;
+if(Number.isFinite(v)&&Math.abs(v)<COORD_LIMIT){layers[i][k]=v;
 queue()}else sync(i)}));
 $('s'+i).addEventListener('input',()=>{layers[i].scale=Number($('s'+i).value)/100;
 $('sval'+i).textContent=$('s'+i).value+'%';
@@ -286,7 +342,6 @@ queue()});
 }
 const revisions = [0,0,0];
 let pending = Promise.resolve();
-const limit = 60000000;
 function requireImage(ok){
   if(!ok) throw Error('未対応の形式、または画像データが不正です');
 }
@@ -297,8 +352,8 @@ function dimensions(buffer,type){
   const le24 = i=>v.getUint16(i,true)+65536*byte(i+2);
   requireImage(n>=24);
   if(type==='image/png'){
-    requireImage(v.getUint32(0)===0x89504e47 && v.getUint32(4)===0x0d0a1a0a &&
-      v.getUint32(8)===13 && tag(12)==='IHDR');
+    requireImage(v.getUint32(0)===PNG_SIGNATURE_FIRST && v.getUint32(4)===PNG_SIGNATURE_SECOND &&
+      v.getUint32(8)===PNG_IHDR_LENGTH && tag(12)==='IHDR');
     for(let i=8;i+12<=n;){
       const size=v.getUint32(i), name=tag(i+4);
       requireImage(i+12+size<=n && name!=='acTL');
@@ -309,16 +364,16 @@ function dimensions(buffer,type){
       i+=size+12;
     }
   } else if(type==='image/jpeg'){
-    requireImage(v.getUint16(0)===0xffd8 && v.getUint16(n-2)===0xffd9);
+    requireImage(v.getUint16(0)===JPEG_SOI && v.getUint16(n-2)===JPEG_EOI);
     let frame;
     for(let i=2;i+4<=n;){
-      requireImage(byte(i++)===255);
-      while(i<n && byte(i)===255) i++;
+      requireImage(byte(i++)===JPEG_MARKER_PREFIX);
+      while(i<n && byte(i)===JPEG_MARKER_PREFIX) i++;
       const marker=byte(i++), size=v.getUint16(i);
       requireImage(size>=2 && i+size<=n);
-      if(marker===0xda){requireImage(frame);return frame}
-      if(marker>=0xc0 && marker<=0xcf && ![0xc4,0xc8,0xcc].includes(marker)){
-        requireImage(!frame && [0xc0,0xc1,0xc2].includes(marker) && size>=8);
+      if(marker===JPEG_SOS){requireImage(frame);return frame}
+      if(marker>=JPEG_FRAME_MARKER_MIN && marker<=JPEG_FRAME_MARKER_MAX && !JPEG_NON_FRAME_MARKERS.includes(marker)){
+        requireImage(!frame && JPEG_ACCEPTED_FRAME_MARKERS.includes(marker) && size>=8);
         frame=[v.getUint16(i+5),v.getUint16(i+3)];
       }
       i+=size;
@@ -330,15 +385,15 @@ function dimensions(buffer,type){
       const name=tag(i), size=v.getUint32(i+4,true), p=i+8;
       requireImage(p+size+(size%2)<=n && name!=='ANIM' && name!=='ANMF');
       if(name==='VP8X'){
-        requireImage(i===12 && size===10 && !(byte(p)&2));
+        requireImage(i===12 && size===10 && !(byte(p)&WEBP_ANIMATION_FLAG));
         extended=[le24(p+4)+1,le24(p+7)+1];
       } else if(name==='VP8 '){
-        requireImage(!frame && size>=10 && le24(p+3)===0x2a019d);
-        frame=[v.getUint16(p+6,true)&16383,v.getUint16(p+8,true)&16383];
+        requireImage(!frame && size>=10 && le24(p+3)===WEBP_VP8_START_CODE);
+        frame=[v.getUint16(p+6,true)&WEBP_DIMENSION_MASK,v.getUint16(p+8,true)&WEBP_DIMENSION_MASK];
       } else if(name==='VP8L'){
-        requireImage(!frame && size>=5 && byte(p)===47);
+        requireImage(!frame && size>=5 && byte(p)===WEBP_VP8L_SIGNATURE);
         const bits=v.getUint32(p+1,true);
-        frame=[(bits&16383)+1,((bits>>>14)&16383)+1];
+        frame=[(bits&WEBP_DIMENSION_MASK)+1,((bits>>>WEBP_LOSSLESS_HEIGHT_SHIFT)&WEBP_DIMENSION_MASK)+1];
       }
       i=p+size+(size%2);
     }
@@ -349,13 +404,13 @@ function dimensions(buffer,type){
 }
 
 async function inspectImage(file,used){
-if(file.size>20*1024*1024)throw Error('20MiB以下の画像を選んでください');
+if(file.size>MAX_IMAGE_BYTES)throw Error('20MiB以下の画像を選んでください');
       const bytes=await file.arrayBuffer();const [w,h]=dimensions(bytes,file.type);
       
-      if(!w || !h || Math.max(w,h)>8192 || w*h>40000000)
+      if(!w || !h || Math.max(w,h)>MAX_INPUT_SIDE || w*h>MAX_IMAGE_PIXELS)
         throw Error('長辺8192px、4000万画素までです');
       
-      if(used+w*h>limit)throw Error('全素材の合計を6000万画素以下にしてください');
+      if(used+w*h>MAX_TOTAL_PIXELS)throw Error('全素材の合計を6000万画素以下にしてください');
       return [w,h,new Blob([bytes],{type:file.type})];}
 function loadFile(i,file){
   if(!file)return;
@@ -385,7 +440,7 @@ function loadFile(i,file){
       if(drag?.layer===i)drag=null;
       l.img?.close();
       Object.assign(l,p,{source,meta,expected:null,img:bitmap,w:width,h:height,
-        maxPercent:Math.ceil(placement(i,width,height).scale*150),visible:l.template?l.visible:true});
+        maxPercent:Math.ceil(placement(i,width,height).scale*INITIAL_MAX_PERCENT_FACTOR),visible:l.template?l.visible:true});
       bitmap=null;
       sync(i);
       active=i;
@@ -455,8 +510,8 @@ editor.setPointerCapture(e.pointerId)});
 editor.addEventListener('pointermove',e=>{if(!drag||drag.id!==e.pointerId)return;
 const p=pos(e);
 const l=layers[drag.layer];
-l.x=Math.max(-99999,Math.min(99999,drag.x+p.x-drag.px));
-l.y=Math.max(-99999,Math.min(99999,drag.y+p.y-drag.py));
+l.x=Math.max(-DRAG_COORD_MAX,Math.min(DRAG_COORD_MAX,drag.x+p.x-drag.px));
+l.y=Math.max(-DRAG_COORD_MAX,Math.min(DRAG_COORD_MAX,drag.y+p.y-drag.py));
 sync(drag.layer);
 queue()});
 function end(e){if(drag?.id===e.pointerId)drag=null}editor.addEventListener('pointerup',end);
@@ -483,7 +538,7 @@ status('配置を初期化しました')});
 $('clear').addEventListener('click',()=>{layers.forEach((l,i)=>{revisions[i]++;
 drag=null;
 l.img?.close();
-Object.assign(l,{template:false,meta:null,expected:null,source:null,maxPercent:400,img:null,x:0,y:0,scale:1,visible:true,w:0,h:0});
+Object.assign(l,{template:false,meta:null,expected:null,source:null,maxPercent:DEFAULT_MAX_PERCENT,img:null,x:0,y:0,scale:1,visible:true,w:0,h:0});
 $('file'+i).value='';
 sync(i)});
 queue();
@@ -499,18 +554,18 @@ a.download=name;
 document.body.appendChild(a);
 a.click();
 a.remove();
-setTimeout(()=>URL.revokeObjectURL(url),30000)}
+setTimeout(()=>URL.revokeObjectURL(url),DOWNLOAD_URL_LIFETIME_MS)}
 async function save(which){if(!layers.some(l=>l.img&&l.visible)){status('まず画像を読み込んでください。',true);
 return}const buttons=[$('save'),$('saveList'),$('saveDetail'),$('saveThumb'),$('saveThumb169')];
 buttons.forEach(b=>b.disabled=true);
 status('PNGを生成しています…');
-try{const width=Number($('outsize').value),height=width===1920?1006:670;
+try{const width=Number($('outsize').value),height=width===OUTPUT_HIGH_WIDTH?OUTPUT_HIGH_HEIGHT:OUTPUT_BASIC_HEIGHT;
 let cw,ch,sourceH,name;
 if(which==='thumb'||which==='thumb169'){const wide=which==='thumb169';const canvas=document.createElement('canvas');
-canvas.width=800;
-canvas.height=wide?450:400;
+canvas.width=THUMB_EXPORT_WIDTH;
+canvas.height=wide?THUMB_EXPORT_16_9_HEIGHT:THUMB_EXPORT_2_1_HEIGHT;
 drawThumb(canvas,wide?ranges.thumb169W:ranges.thumbW);
-await download(canvas,wide?'note_magazine_thumbnail_preview_800x450.png':'note_magazine_thumbnail_preview_800x400.png');
+await download(canvas,`note_magazine_thumbnail_preview_${canvas.width}x${canvas.height}.png`);
 canvas.width=canvas.height=0;
 status((wide?'16：9':'2：1')+'の確認用PNGを保存しました');
 return}if(which==='full'){cw=width;
@@ -542,10 +597,10 @@ function fields(obj,keys){
 }
 function validateState(s){
   fields(s,['format','version','kind','layout','active','guides','width','layers']);
-  validate(s.format==='note-banner' && s.version===2 && ['settings','project'].includes(s.kind)
+  validate(s.format===STATE_FORMAT && s.version===STATE_VERSION && ['settings','project'].includes(s.kind)
     && ['auto','side','stack'].includes(s.layout) && [0,1,2].includes(s.active)
-    && typeof s.guides==='boolean' && [1920,1280].includes(s.width)
-    && Array.isArray(s.layers) && s.layers.length===3);
+    && typeof s.guides==='boolean' && [OUTPUT_HIGH_WIDTH,OUTPUT_BASIC_WIDTH].includes(s.width)
+    && Array.isArray(s.layers) && s.layers.length===names.length);
   for(const l of s.layers){
     fields(l,['x','y','scale','visible','image','meta']);
     {
@@ -553,17 +608,17 @@ function validateState(s){
       if(s.kind==='project')validate((m===null)===(l.image===null));
       if(m!==null){
         fields(m,['name','w','h','hash']);
-        validate(typeof m.name==='string' && m.name.length<=512 && !/[\\/\x00-\x1f]/.test(m.name)
-          && [m.w,m.h].every(v=>Number.isInteger(v)&&v>0&&v<=8192) && m.w*m.h<=40000000
+        validate(typeof m.name==='string' && m.name.length<=MAX_METADATA_NAME_LENGTH && !/[\\/\x00-\x1f]/.test(m.name)
+          && [m.w,m.h].every(v=>Number.isInteger(v)&&v>0&&v<=MAX_INPUT_SIDE) && m.w*m.h<=MAX_IMAGE_PIXELS
           && typeof m.hash==='string' && /^[a-f0-9]{64}$/.test(m.hash));
         safe(l,m.w,m.h);
       }
     }
-    validate([l.x,l.y].every(v=>Number.isFinite(v)&&Math.abs(v)<100000)
-      && Number.isFinite(l.scale) && l.scale>=0.001 && l.scale<=2304
+    validate([l.x,l.y].every(v=>Number.isFinite(v)&&Math.abs(v)<COORD_LIMIT)
+      && Number.isFinite(l.scale) && l.scale>=MIN_SCALE && l.scale<=MAX_SCALE
       && typeof l.visible==='boolean');
     if(l.image!==null){
-      validate(s.kind==='project' && typeof l.image==='string' && l.image.length<=27962100
+      validate(s.kind==='project' && typeof l.image==='string' && l.image.length<=MAX_IMAGE_DATA_URL_LENGTH
         && /^data:image\/(png|jpeg|webp);base64,/.test(l.image));
     }
   }
@@ -577,7 +632,7 @@ function encode(file){
   });
 }
 async function exportState(kind){
-  const s={format:'note-banner',version:2,kind,layout:$('layoutMode').value,active,
+  const s={format:STATE_FORMAT,version:STATE_VERSION,kind,layout:$('layoutMode').value,active,
     guides:$('guides').checked,width:Number($('outsize').value),layers:[]};
   for(const {x,y,scale,visible,source,meta,expected} of layers){
     s.layers.push({x,y,scale,visible,meta:meta||(kind==="settings"?expected:null),image:kind==='project' && source?await encode(source):null});
@@ -586,9 +641,9 @@ async function exportState(kind){
   s.checksum=await checksum(s);saveBlob(new Blob([JSON.stringify(s,null,2)],{type:'application/json'}),'note_banner_'+kind+'.json');
 }
 async function restore(file){
-  if(file.size>81*1024*1024)throw Error('JSONは81MiBまでです');
+  if(file.size>MAX_PROJECT_BYTES)throw Error('JSONは81MiBまでです');
   const s=JSON.parse(await file.text());
-  if(s?.version!==2)throw Error('この設定ファイルの形式には対応していません。');
+  if(s?.version!==STATE_VERSION)throw Error('この設定ファイルの形式には対応していません。');
   {
     const sum=s.checksum;
     delete s.checksum;
@@ -596,7 +651,7 @@ async function restore(file){
   }
   validateState(s);
   const project=s.kind==='project';
-  if(!project && file.size>65536)throw Error('設定JSONは64KiBまでです');
+  if(!project && file.size>MAX_SETTINGS_BYTES)throw Error('設定JSONは64KiBまでです');
 
   if(project && layers.some(l=>l.img) && !confirm('現在の素材と設定をすべて置き換えますか？'))return false;
   const staged=[];
@@ -607,7 +662,7 @@ async function restore(file){
       const next={x,y,scale,visible,expected:null,template:!project};
       staged.push(next);
       if(project){
-        Object.assign(next,{img:null,source:null,w:0,h:0,meta:null,maxPercent:400});
+        Object.assign(next,{img:null,source:null,w:0,h:0,meta:null,maxPercent:DEFAULT_MAX_PERCENT});
         if(!image)continue;
         const comma=image.indexOf(',');
         const bytes=Uint8Array.fromBase64?Uint8Array.fromBase64(image.slice(comma+1)):
